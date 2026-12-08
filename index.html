@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>5대 은행 저원가성 예금 이탈 시뮬레이션</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --fg:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --blue:#2563eb; --blue-light:#3b82f6; --red:#dc2626; --amber:#d97706;
+  }
+  html,body{background:#eef2f7}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR","Noto Sans KR",sans-serif;
+    color:var(--fg); -webkit-font-smoothing:antialiased; font-feature-settings:"tnum";
+  }
+  .card{
+    background:#fff; max-width:900px; margin:32px auto; padding:28px 28px 20px;
+    border-radius:16px; box-shadow:0 1px 2px rgba(15,23,42,.06), 0 12px 32px rgba(15,23,42,.07);
+  }
+  header{margin-bottom:18px}
+  h1{font-size:21px; letter-spacing:-.02em; line-height:1.3}
+  .sub{margin-top:5px; font-size:12.5px; color:var(--muted)}
+
+  .controls{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:10px 18px; padding:12px 14px; background:#f8fafc; border:1px solid var(--line);
+    border-radius:10px; font-size:12.5px;
+  }
+  .ctl{display:flex; align-items:center; gap:10px; white-space:nowrap}
+  .ctl > span:first-child{color:var(--muted)}
+  input[type=range]{width:130px; accent-color:var(--blue); cursor:pointer}
+  #outflowVal{display:inline-block; width:40px; text-align:right; font-weight:700; color:var(--blue)}
+  .seg{display:inline-flex; border:1px solid #cbd5e1; border-radius:7px; overflow:hidden}
+  .seg button{
+    font:inherit; font-size:12px; padding:4px 10px; border:0; cursor:pointer;
+    background:#fff; color:var(--muted); transition:.12s;
+  }
+  .seg button:hover{color:var(--fg)}
+  .seg button.on{background:var(--blue); color:#fff; font-weight:700}
+
+  .scenario{
+    display:none; align-items:center; justify-content:space-between; gap:12px;
+    padding:11px 14px; background:#f8fafc; border:1px solid var(--line); border-radius:10px;
+    font-size:13px; color:#334155;
+  }
+  .scenario b{color:var(--fg)}
+  .legend{display:flex; gap:14px; font-size:12px; color:var(--muted)}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+
+  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:14px 0 18px}
+  .kpi{padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#fff}
+  .kpi .k{font-size:11.5px; color:var(--muted); letter-spacing:.01em}
+  .kpi .v{margin-top:4px; font-size:22px; font-weight:800; letter-spacing:-.02em}
+  .kpi.red .v{color:var(--red)} .kpi.amber .v{color:var(--amber)}
+
+  .rows{display:flex; flex-direction:column; gap:18px}
+  .row{display:grid; grid-template-columns:158px 1fr 178px; gap:16px; align-items:center}
+  .bank .name{font-size:15px; font-weight:700; letter-spacing:-.01em}
+  .bank .ratio{margin-top:2px; font-size:12px; color:var(--muted)}
+  .bank .tag{
+    display:inline-block; margin-top:5px; font-size:10.5px; font-weight:600; color:#475569;
+    background:#f1f5f9; border-radius:4px; padding:2px 6px;
+  }
+  .barwrap .bar{
+    display:flex; height:18px; border-radius:5px; overflow:hidden;
+    background:#f8fafc; border:1px solid var(--line);
+  }
+  .bar .rem{background:linear-gradient(180deg,#3b82f6,#2563eb); height:100%; transition:width .15s}
+  .bar .out{background:linear-gradient(180deg,#ef4444,#dc2626); height:100%; transition:width .15s}
+  .barlabel{display:flex; justify-content:space-between; margin-top:5px; font-size:11.5px; color:var(--muted)}
+  .barlabel .neg{color:var(--red); font-weight:600}
+  .nums{text-align:right}
+  .nums .cost{font-size:13px; font-weight:600; color:#334155}
+  .nums .hit{margin-top:4px; font-size:12.5px; font-weight:700}
+  .nums .hit span{font-weight:400; color:var(--muted); font-size:11.5px}
+  .nums .hit.warn{color:var(--amber)} .nums .hit.bad{color:var(--red)}
+
+  .foot{margin-top:20px; padding-top:12px; border-top:1px solid var(--line); font-size:11.5px; color:var(--muted); line-height:1.65}
+
+  body.export{background:#fff}
+  body.export .card{margin:0; border-radius:0; box-shadow:none; width:900px; padding:34px 38px 26px}
+  body.export .controls{display:none}
+  body.export .scenario{display:flex}
+  body.export .foot{display:block}
+
+  @media (max-width:680px){
+    .card{margin:0; border-radius:0; padding:20px 16px}
+    .row{grid-template-columns:1fr; gap:7px}
+    .nums{text-align:left; display:flex; gap:12px; align-items:baseline}
+    .nums .hit{margin-top:0}
+    .kpis{grid-template-columns:1fr; gap:8px}
+    .kpi{display:flex; align-items:baseline; justify-content:space-between; padding:9px 12px}
+    .kpi .v{font-size:18px; margin-top:0}
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <h1>AI 에이전트 이탈 충격 시뮬레이션</h1>
+    <p class="sub">5대 은행 저원가성 예금(요구불·수시입출식) · 2026년 3분기 기준</p>
+  </header>
+
+  <div class="controls">
+    <div class="ctl">
+      <span>이탈률</span>
+      <input id="outflowSlider" type="range" min="5" max="20" step="1" value="10" />
+      <span id="outflowVal">10%</span>
+    </div>
+    <div class="ctl">
+      <span>조달금리차</span>
+      <span class="seg" id="spreadBtns">
+        <button type="button" data-spread="2.5">2.5%p</button>
+        <button type="button" data-spread="2.8" class="on">2.8%p</button>
+        <button type="button" data-spread="3.2">3.2%p</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <span>이탈률 <b id="scPct">10%</b> · 조달금리차 <b id="scSpread">2.8%p</b> 가정</span>
+    <span class="legend">
+      <span><i style="background:#2563eb"></i>잔여</span>
+      <span><i style="background:#dc2626"></i>AI 이탈분</span>
+    </span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi red"><div class="k">총 이탈 규모</div><div class="v" id="sumOutflow">-68.7조</div></div>
+    <div class="kpi amber"><div class="k">추가 조달비용</div><div class="v" id="sumCost">+1.92조/년</div></div>
+    <div class="kpi"><div class="k">순익 압박</div><div class="v" id="sumNiHit">9.8%</div></div>
+  </div>
+
+  <div class="rows" id="bankRows"></div>
+
+  <div class="foot">
+    기준: 2026년 3분기 5대 은행 저원가성 예금(요구불·수시입출식) 합계 687.0조 원 · 단위: 조 원<br>
+    가정: 이탈분을 조달금리차만큼 재조달, 비중 변화는 동일 은행 내 정기예금 전환(내부)으로 산정 · 비중은 원화 조달 대비<br>
+    자료: 각 은행 2026년 3분기 경영공시·실적자료
+  </div>
+</main>
+
+<script>
+const BANKS = [
+  { name: "KB국민", lowCost: 168.10, ratio: 40.2, netAnn: 4.77, tag: "규모 1위" },
+  { name: "신한",   lowCost: 144.60, ratio: 41.0, netAnn: 4.91, tag: "비중 1위" },
+  { name: "우리",   lowCost: 130.02, ratio: 36.2, netAnn: 3.20, tag: "NIM 최저" },
+  { name: "하나",   lowCost: 125.93, ratio: 37.5, netAnn: 4.42, tag: "중립" },
+  { name: "NH농협", lowCost: 118.37, ratio: 34.6, netAnn: 2.34, tag: "순익 충격 1위" }
+];
+const MAX_LOW_COST = 168.10;
+const state = { pct: 10, spread: 2.8 };
+
+const $ = id => document.getElementById(id);
+const rowsEl = $("bankRows");
+
+function render() {
+  const rate = state.pct / 100;
+  const spreadRate = state.spread / 100;
+
+  $("outflowVal").textContent = state.pct + "%";
+  $("scPct").textContent = state.pct + "%";
+  $("scSpread").textContent = state.spread.toFixed(1) + "%p";
+
+  document.querySelectorAll("#spreadBtns button").forEach(btn => {
+    btn.classList.toggle("on", parseFloat(btn.dataset.spread) === state.spread);
+  });
+
+  let totOut = 0, totCost = 0, totNet = 0;
+  rowsEl.innerHTML = BANKS.map(b => {
+    const out = b.lowCost * rate;
+    const rem = b.lowCost - out;
+    const newRatio = b.ratio * (1 - rate);
+    const costTril = out * spreadRate;
+    const costEok = Math.round(costTril * 10000);
+    const niHit = (costTril / b.netAnn) * 100;
+
+    totOut += out; totCost += costTril; totNet += b.netAnn;
+
+    const remW = (rem / MAX_LOW_COST) * 100;
+    const outW = (out / MAX_LOW_COST) * 100;
+    const hitCls = niHit >= 15 ? "bad" : (niHit >= 10 ? "warn" : "");
+
+    return `
+      <div class="row">
+        <div class="bank">
+          <div class="name">${b.name}</div>
+          <div class="ratio">${b.ratio.toFixed(1)}% → ${newRatio.toFixed(1)}%</div>
+          <div class="tag">${b.tag}</div>
+        </div>
+        <div class="barwrap">
+          <div class="bar">
+            <div class="rem" style="width:${remW.toFixed(2)}%"></div>
+            <div class="out" style="width:${outW.toFixed(2)}%"></div>
+          </div>
+          <div class="barlabel">
+            <span>잔여 ${rem.toFixed(1)}조</span>
+            <span class="neg">-${out.toFixed(1)}조</span>
+          </div>
+        </div>
+        <div class="nums">
+          <div class="cost">+${costEok.toLocaleString()}억/년</div>
+          <div class="hit ${hitCls}">순익 ${niHit.toFixed(1)}%</div>
+        </div>
+      </div>`;
+  }).join("");
+
+  $("sumOutflow").textContent = "-" + totOut.toFixed(1) + "조";
+  $("sumCost").textContent = "+" + totCost.toFixed(2) + "조/년";
+  $("sumNiHit").textContent = ((totCost / totNet) * 100).toFixed(1) + "%";
+}
+
+$("outflowSlider").addEventListener("input", e => {
+  state.pct = parseInt(e.target.value, 10);
+  render();
+});
+document.querySelectorAll("#spreadBtns button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.spread = parseFloat(btn.dataset.spread);
+    render();
+  });
+});
+
+if (new URLSearchParams(location.search).get("mode") === "export") {
+  document.body.classList.add("export");
+}
+render();
+</script>
+</body>
+</html>
